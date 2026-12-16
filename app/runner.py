@@ -296,11 +296,22 @@ class MaaRunnerService:
             await task
 
     async def _run_profile(self, profile: Profile) -> None:
+        run_post_action = True
         try:
             if self.ledger:
                 context = self._profile or profile
                 self.ledger.begin(context, account_verified=self._verified_identity == profile_identity(context))
-            calls = profile_to_append_calls(profile, state_path=None if self.ledger else self._userdata_state_path)
+            calls = profile_to_append_calls(
+                profile,
+                state_path=None if self.ledger else self._userdata_state_path,
+                source_dir=resolve_maa_root(adapter=self._adapter),
+                report_stage=lambda message: self._logs.append(message, color_key="WarningLogBrush"),
+            )
+            if not calls and any(task.enabled and task.type == "Fight" for task in profile.tasks):
+                run_post_action = False
+                self._stop("今日无可执行的作战关卡。")
+                await self._fire_run_event("stopped", "今日无可执行的作战关卡。")
+                return
             await self._fire_run_event("start", "任务即将开始。")
             await self._connect(profile)
             if self._task_timeout_minutes > 0:
@@ -332,7 +343,8 @@ class MaaRunnerService:
             if self.ledger:
                 self._verified_identity = profile_identity(self._profile) if self.ledger.account_verified and self._profile else None
                 self.ledger.end()
-            await self._execute_post_action()
+            if run_post_action:
+                await self._execute_post_action()
 
     async def _run_calls_and_finish(self, profile: Profile, calls: list[AppendCall]) -> None:
         if not calls:

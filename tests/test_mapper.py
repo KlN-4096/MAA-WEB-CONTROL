@@ -1,13 +1,13 @@
+import json
 import unittest
 import tempfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 import app.mapper as mapper
 from app.mapper import (
     TaskMappingError,
-    _select_stage_from_plan,
     profile_to_append_calls,
     task_to_append_call,
 )
@@ -80,8 +80,57 @@ class TaskMapperTest(unittest.TestCase):
         self.assertEqual(call.params["stage_plan"], ["CE-6", "1-7"])
 
     def test_stage_plan_falls_back_when_resource_stage_closed(self):
-        self.assertEqual(_select_stage_from_plan(["CE-6", "1-7"], weekday=0), "1-7")
-        self.assertEqual(_select_stage_from_plan(["CE-6", "1-7"], weekday=1), "CE-6")
+        for day, expected in [(11, "1-7"), (12, "CE-6")]:
+            with self.subTest(day=day):
+                self.assertEqual(self._fight_stages(["CE-6", "1-7"], datetime(2026, 5, day, tzinfo=timezone.utc)), [expected])
+
+    def _fight_stages(self, plan, now, activity=None, client="Official", **extra):
+        with tempfile.TemporaryDirectory() as directory, patch("app.mapper.datetime") as clock:
+            clock.now.return_value = now
+            source = Path(directory)
+            if activity is not None:
+                path = source / "cache/gui/StageActivityV2.json"
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps({"Official": activity}), encoding="utf-8")
+            profile = Profile(name="daily", tasks=[
+                TaskDefinition(id="fight", type="Fight", params={"stage": "DS-6", "stage_plan": plan, **extra}),
+                TaskDefinition(id="award", type="Award"),
+            ])
+            profile.adb.client_type = client
+            original = profile.model_copy(deep=True)
+            calls = profile_to_append_calls(profile, source_dir=source)
+            self.assertEqual(profile, original)
+            self.assertEqual(calls[-1].type, "Award")
+            return [c.params["stage"] for c in calls if c.type == "Fight"]
+
+    def test_activity_expiration_and_removed_stages_use_first_open_candidate(self):
+        activity = {"sideStoryStage": {"DS": {
+            "Activity": {"UtcStartTime": "2026/12/02 12:00:00", "UtcExpireTime": "2026/12/16 03:59:59", "TimeZone": 8},
+            "Stages": [{"Value": "DS-6"}, {"Value": "DS-EX-1"}],
+        }}}
+        before = datetime(2026, 12, 15, 19, 59, tzinfo=timezone.utc)
+        after = datetime(2026, 12, 15, 20, 0, tzinfo=timezone.utc)
+        plan = ["DS-6", "LS-6", "1-7"]
+        self.assertEqual(self._fight_stages(plan, before, activity, "Bilibili"), ["DS-6"])
+        self.assertEqual(self._fight_stages(plan, after, activity), ["LS-6"])
+        self.assertEqual(self._fight_stages(plan, after, {}), ["LS-6"])
+        self.assertEqual(self._fight_stages(["DS-6", "DS-EX-1"], after, activity), [])
+        self.assertEqual(self._fight_stages(["DS-6", "CurrentStage"], after, activity), [""])
+        self.assertEqual(self._fight_stages(plan, after, activity, use_alternate_stage=False), [])
+        self.assertEqual(self._fight_stages([], after, activity), [])
+        self.assertEqual(self._fight_stages(["OF-1"], after), ["OF-1"])
+        self.assertEqual(self._fight_stages(["S2-12"], after), ["S2-12"])
+
+    def test_resource_collection_overrides_weekday_and_weekly_plan_filters_closed_stages(self):
+        monday = datetime(2026, 5, 11, tzinfo=timezone.utc)
+        activity = {"resourceCollection": {
+            "UtcStartTime": "2026/05/10 04:00:00", "UtcExpireTime": "2026/05/12 03:59:59", "TimeZone": 8,
+        }}
+        self.assertEqual(self._fight_stages(["CE-6", "1-7"], monday, activity), ["CE-6"])
+        activity["resourceCollection"]["TimeZone"] = "bad"
+        self.assertEqual(self._fight_stages(["CE-6", "1-7"], monday, activity), ["1-7"])
+        self.assertEqual(self._fight_stages(["DS-6"], monday, weekly_schedule=True,
+                                            weekly_plan={"0": ["DS-6", "CE-6", "1-7"]}), ["1-7"])
 
     def test_legacy_stage_labels_normalize_to_resource_values(self):
         task = TaskDefinition(
@@ -798,11 +847,8 @@ class TaskMapperTest(unittest.TestCase):
 
     def test_stage_plan_uses_maa_four_am_daycut(self):
         """凌晨 0-4 点应按前一天判断关卡开放（与 options.py 一致）。"""
-        monday_2am = datetime(2026, 5, 11, 2, 0)  # 周一凌晨 = 游戏内周日
-        with patch("app.mapper.datetime") as fake_datetime:
-            fake_datetime.now.return_value = monday_2am
-            fake_datetime.side_effect = datetime
-            self.assertEqual(mapper._maa_weekday(), 6)
+        monday_2am = datetime(2026, 5, 10, 18, 0, tzinfo=timezone.utc)
+        self.assertEqual(self._fight_stages(["CE-6", "1-7"], monday_2am), ["CE-6"])
 
     def test_userdata_update_never_emits_unknown_core_task(self):
         task = TaskDefinition(id="udu", type="UserDataUpdate", params={})

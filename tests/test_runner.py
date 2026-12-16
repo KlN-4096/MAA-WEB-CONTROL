@@ -1,6 +1,8 @@
 import asyncio
 import platform
+import tempfile
 import unittest
+from pathlib import Path
 
 from app.events import EventBus
 from app.models import AppendCall, PostAction, Profile, TaskDefinition
@@ -86,6 +88,38 @@ def _extract_card_text(card) -> str:
 
 
 class RunnerStateTest(unittest.IsolatedAsyncioTestCase):
+    async def test_expired_fight_is_logged_and_does_not_block_later_tasks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = FakeRunnerAdapter()
+            adapter._core_dir = Path(directory)
+            runner = MaaRunnerService(adapter, EventBus())
+            profile = Profile(name="daily", tasks=[
+                TaskDefinition(id="fight", type="Fight", params={"stage_plan": ["DS-6", "LS-6", "1-7"]}),
+                TaskDefinition(id="closed", type="Fight", params={"stage": "DS-6"}),
+                TaskDefinition(id="award", type="Award"),
+            ])
+            await runner.run(profile)
+            result = await runner.wait_for_completion()
+            self.assertEqual(result.state, "Completed")
+            self.assertEqual([c.task_id for c in adapter.appended], ["fight", "award"])
+            self.assertEqual(adapter.appended[0].params["stage"], "LS-6")
+            messages = "\n".join(_extract_card_text(c) for c in runner.log_service.cards())
+            self.assertIn("DS-6 未开放，改用 LS-6", messages)
+            self.assertIn("跳过本项作战", messages)
+
+    async def test_only_closed_fight_does_not_connect_or_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = FakeRunnerAdapter()
+            adapter._core_dir = Path(directory)
+            runner = MaaRunnerService(adapter, EventBus())
+            runner.set_post_action(PostAction(type="exit_game"))
+            await runner.run(Profile(name="daily", tasks=[
+                TaskDefinition(id="fight", type="Fight", params={"stage": "DS-6"}),
+            ]))
+            self.assertEqual((await runner.wait_for_completion()).state, "Stopped")
+            self.assertEqual((adapter.connect_calls, adapter.start_calls), (0, 0))
+            self.assertFalse(adapter.stop_called)
+
     async def test_completed_callback_status_finishes_completed(self):
         events = EventBus()
         runner = MaaRunnerService(FakeRunnerAdapter("Completed"), events)

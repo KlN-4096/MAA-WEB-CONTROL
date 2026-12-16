@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -249,10 +250,7 @@ def _collect_start_operators(value: Any) -> list[str]:
 
 def _load_stage_options(source: Path, client_type: str, *, now_utc: datetime | None = None) -> list[dict[str, str]]:
     now = _aware_utc(now_utc)
-    data = _read_stage_activity_data(source)
-    client_data = data.get(normalize_client_type(client_type)) if isinstance(data, dict) else {}
-    if not isinstance(client_data, dict):
-        client_data = {}
+    client_data = _stage_client_data(source, client_type)
     day_of_week = _maa_day_of_week(client_type, now)
     resource_collection_open = _activity_is_open(client_data.get("resourceCollection"), now)
     return _unique_options([
@@ -262,12 +260,33 @@ def _load_stage_options(source: Path, client_type: str, *, now_utc: datetime | N
     ])
 
 
+def _stage_client_data(source: Path, client_type: str) -> dict[str, Any]:
+    data = _read_stage_activity_data(source)
+    client_data = data.get(resource_client_type(client_type)) if isinstance(data, dict) else None
+    return client_data if isinstance(client_data, dict) else {}
+
+
+def stage_availability(source: Path, client_type: str, now: datetime) -> dict[str, bool]:
+    """与下拉框使用同一时间表，但保留已关闭关卡，供已保存的作战计划判断。"""
+    client_data = _stage_client_data(source, client_type)
+    resource_open = _activity_is_open(client_data.get("resourceCollection"), now)
+    day = _maa_day_of_week(client_type, now)
+    result = {s["value"]: _permanent_stage_is_open(s, day, resource_open) for s in PERMANENT_STAGES}
+    for option, is_open in _activity_stage_entries(client_data, now):
+        value = option["value"]
+        result[value] = result.get(value, False) or is_open
+    return result
+
+
 def _load_activity_stages(client_data: dict[str, Any], now: datetime) -> list[dict[str, str]]:
+    return [option for option, is_open in _activity_stage_entries(client_data, now) if is_open]
+
+
+def _activity_stage_entries(client_data: dict[str, Any], now: datetime) -> Iterator[tuple[dict[str, str], bool]]:
     side_story = client_data.get("sideStoryStage")
     if not isinstance(side_story, dict):
-        return []
+        return
 
-    stages: list[dict[str, str]] = []
     for group in side_story.values():
         if not isinstance(group, dict) or not isinstance(group.get("Stages"), list):
             continue
@@ -276,13 +295,10 @@ def _load_activity_stages(client_data: dict[str, Any], now: datetime) -> list[di
             if not isinstance(stage, dict):
                 continue
             activity = stage.get("Activity") or stage.get("activity") or group_activity
-            if not _activity_is_open(activity, now):
-                continue
             value = stage.get("Value") or stage.get("Display")
             label = stage.get("Display") or value
             if value and label:
-                stages.append({"label": str(label), "value": str(value)})
-    return stages
+                yield {"label": str(label), "value": str(value)}, _activity_is_open(activity, now)
 
 
 def _load_permanent_stages(day_of_week: int, resource_collection_open: bool) -> list[dict[str, str]]:
@@ -397,10 +413,10 @@ def _parse_activity_time(value: dict[str, Any], key: str) -> datetime | None:
         return None
     try:
         parsed = datetime.strptime(text, "%Y/%m/%d %H:%M:%S")
-    except ValueError:
+        offset = int(value.get("TimeZone") or 0)
+        return (parsed - timedelta(hours=offset)).replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError, OverflowError):
         return None
-    offset = int(value.get("TimeZone") or 0)
-    return (parsed - timedelta(hours=offset)).replace(tzinfo=timezone.utc)
 
 
 def _days_left_text(expire_time: datetime | None, now: datetime) -> str:

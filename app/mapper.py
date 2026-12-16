@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -8,7 +10,7 @@ from threading import Lock
 from typing import Any
 
 from .models import AppendCall, Profile, TaskDefinition
-from .options import CLIENT_TIMEZONE_OFFSETS, EXCLUDED_DROP_IDS
+from .options import CLIENT_TIMEZONE_OFFSETS, EXCLUDED_DROP_IDS, stage_availability
 from .resource_paths import resolve_maa_root
 from .inventory import CORE_UNLIMITED_TIMES
 
@@ -35,20 +37,9 @@ SUPPORTED_TASK_TYPES = {
 }
 
 UNLIMITED_TASK_TIMES = 99999
-STAGE_OPEN_WEEKDAYS = {
-    "CE-6": {1, 3, 5, 6},
-    "AP-5": {0, 3, 5, 6},
-    "CA-5": {1, 2, 4, 6},
-    "SK-5": {0, 2, 4, 5},
-    "PR-A-1": {0, 3, 4, 6},
-    "PR-A-2": {0, 3, 4, 6},
-    "PR-B-1": {0, 1, 4, 5},
-    "PR-B-2": {0, 1, 4, 5},
-    "PR-C-1": {2, 3, 5, 6},
-    "PR-C-2": {2, 3, 5, 6},
-    "PR-D-1": {1, 2, 5, 6},
-    "PR-D-2": {1, 2, 5, 6},
-}
+# 原版 StageManager 对已从活动表移除的两字母关卡按过期处理。
+ACTIVITY_STAGE_CODE = re.compile(r"[a-zA-Z]{2}-[0-9]{1,2}")
+HIDDEN_PERMANENT_STAGES = {"OF-1", "OF-F3"}
 
 STARTUP_CLIENT_TYPES = {
     "官服": "Official",
@@ -248,7 +239,12 @@ def _userdata_update_calls(task: TaskDefinition) -> list[AppendCall]:
     return calls
 
 
-def _single_append_call(task: TaskDefinition) -> AppendCall | None:
+def _single_append_call(
+    task: TaskDefinition,
+    *,
+    availability: dict[str, bool] | None = None,
+    report_stage: Callable[[str], None] | None = None,
+) -> AppendCall | None:
     if task.type not in SUPPORTED_TASK_TYPES:
         raise TaskMappingError(f"Unsupported task type: {task.type}")
 
@@ -257,6 +253,12 @@ def _single_append_call(task: TaskDefinition) -> AppendCall | None:
 
     mapped_type = task.type
     if task.type == "Fight":
+        if availability is None:
+            availability = stage_availability(
+                resolve_maa_root(), params.get("client_type") or "Official", datetime.now(timezone.utc),
+            )
+        if not _select_fight_stage(params, availability, report_stage):
+            return None
         _map_fight(params)
     elif task.type == "StartUp":
         _map_startup(params)
@@ -324,20 +326,21 @@ def profile_to_append_calls(
     profile: Profile,
     *,
     state_path: Path | None = None,
+    source_dir: Path | None = None,
+    report_stage: Callable[[str], None] | None = None,
 ) -> list[AppendCall]:
     state = _load_interval_state(state_path) if state_path else {}
     calls: list[AppendCall] = []
     today = datetime.now().date()
-    weekday = (datetime.now(timezone.utc) + timedelta(hours=CLIENT_TIMEZONE_OFFSETS.get(profile.adb.client_type, 8) - 4)).weekday()
+    now = datetime.now(timezone.utc)
+    weekday = (now + timedelta(hours=CLIENT_TIMEZONE_OFFSETS.get(profile.adb.client_type, 8) - 4)).weekday()
+    availability = None
     state_changed = False
     for task in profile.tasks:
         if task.enabled and task.type == "Reclamation" and task.params.get("theme") in {"重启锚点", "RelaunchAnchor"} and profile.adb.client_type == "txwy":
             raise TaskMappingError("重启锚点尚未适配繁中服。")
         if task.enabled and task.type == "Roguelike" and task.params.get("theme") in {"黑流树海", "BlackFlow"} and profile.adb.client_type not in {"Official", "Bilibili"}:
             raise TaskMappingError("黑流树海目前仅适配官服和 B 服。")
-        if task.enabled and task.type == "Fight":
-            task = task.model_copy(deep=True)
-            task.params["__server_weekday"] = weekday
         if task.enabled and task.type == "Fight" and task.params.get("weekly_schedule"):
             plan = task.params.get("weekly_plan", {})
             stages = plan.get(str(weekday), []) if isinstance(plan, dict) else []
@@ -345,7 +348,15 @@ def profile_to_append_calls(
                 raise TaskMappingError("周计划须为每日关卡列表。")
             if not stages:
                 continue
+            task = task.model_copy(deep=True)
             task.params.update(stage_plan=stages, stage=stages[0])
+        if task.enabled and task.type == "Fight":
+            if availability is None:
+                availability = stage_availability(source_dir or resolve_maa_root(), profile.adb.client_type, now)
+            call = _single_append_call(task, availability=availability, report_stage=report_stage)
+            if call is not None:
+                calls.append(call)
+            continue
         if task.enabled and task.type == "UserDataUpdate":
             interval = _userdata_interval(task.params)
             if state_path is not None and _interval_already_satisfied(state.get(task.id), interval, today):
@@ -413,9 +424,6 @@ def _map_startup(params: dict[str, Any]) -> None:
 
 
 def _map_fight(params: dict[str, Any]) -> None:
-    _normalize_stage_plan(params)
-    if "stage" in params:
-        params["stage"] = _normalize_stage_str(str(params.get("stage", "")))
     _apply_custom_annihilation(params)
     _map_fight_resources(params)
     _map_fight_reporting(params)
@@ -942,37 +950,31 @@ def _map_custom(params: dict[str, Any]) -> None:
         raise TaskMappingError("Custom 任务未填写任务名（task_names），请在任务配置中填写至少一个任务名。")
 
 
-def _normalize_stage_plan(params: dict[str, Any]) -> None:
-    weekday = params.pop("__server_weekday", None)
-    stage_plan = params.get("stage_plan")
-    if not isinstance(stage_plan, list):
-        return
-    normalized = [_normalize_stage_str(str(stage)) for stage in stage_plan if stage is not None]
-    params["stage_plan"] = normalized
-    stage = _select_stage_from_plan(normalized, weekday)
-    if stage or normalized[:1] == [""]:
+def _select_fight_stage(
+    params: dict[str, Any], availability: dict[str, bool], report: Callable[[str], None] | None,
+) -> bool:
+    plan = params.get("stage_plan")
+    if isinstance(plan, list):
+        candidates = [_normalize_stage_str(str(value).strip()) for value in plan if value is not None]
+        if params.get("use_alternate_stage") is False and not params.get("weekly_schedule"):
+            candidates = candidates[:1]
+        params["stage_plan"] = candidates
+    else:
+        candidates = [_normalize_stage_str(str(params.get("stage", "")).strip())]
+    for index, stage in enumerate(candidates):
+        # 空字符串是用户明确选择的“当前/上次”，不能用它代表“没有开放关卡”。
+        if stage in availability:
+            if not availability[stage]:
+                continue
+        elif ACTIVITY_STAGE_CODE.fullmatch(stage) and stage not in HIDDEN_PERMANENT_STAGES:
+            continue
         params["stage"] = stage
-
-
-def _select_stage_from_plan(stage_plan: list[Any], weekday: int | None = None) -> str:
-    candidates = [_normalize_stage_str(str(stage)) for stage in stage_plan if stage is not None]
-    if not candidates:
-        return ""
-    current_weekday = _maa_weekday() if weekday is None else weekday
-    for stage in candidates:
-        if not stage or _is_stage_open(stage, current_weekday):
-            return stage
-    return candidates[0]
-
-
-def _maa_weekday() -> int:
-    """明日方舟 04:00 日切：凌晨 0-4 点仍算前一天（与 options.py / 前端 stageTips 一致）。"""
-    return (datetime.now() - timedelta(hours=4)).weekday()
-
-
-def _is_stage_open(stage: str, weekday: int) -> bool:
-    open_days = STAGE_OPEN_WEEKDAYS.get(stage)
-    return open_days is None or weekday in open_days
+        if index and report:
+            report(f"关卡 {'、'.join(candidates[:index])} 未开放，改用 {stage or '当前/上次'}。")
+        return True
+    if report:
+        report(f"没有开放的候选关卡（{'、'.join(candidates) or '空计划'}），跳过本项作战。")
+    return False
 
 
 def _normalize_stage_str(stage: str) -> str:
