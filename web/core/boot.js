@@ -121,7 +121,25 @@ function switchView(event) {
   renderView();
 }
 
+function wireLayoutToggle() {
+  const button = $("layoutToggle");
+  const shell = document.querySelector(".windowShell");
+  const key = "maa-web.pageFit";
+  function apply(fit) {
+    shell.classList.toggle("pageFit", fit);
+    button.title = fit ? "恢复居中" : "铺满页面";
+    button.setAttribute("aria-label", button.title);
+  }
+  apply(MaaStorage.get(key) === "true");
+  button.addEventListener("click", () => {
+    const fit = !shell.classList.contains("pageFit");
+    apply(fit);
+    MaaStorage.set(key, String(fit));
+  });
+}
+
 function wireEvents() {
+  wireLayoutToggle();
   document.querySelector(".mainNav").addEventListener("click", switchView);
   $("refreshButton").addEventListener("click", () => boot().catch(showError));
   document.addEventListener("click", onDocumentClick);

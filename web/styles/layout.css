@@ -13,6 +13,15 @@
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
 }
 
+.windowShell.pageFit {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 .titlebar {
   display: flex;
   align-items: center;
@@ -61,7 +70,17 @@
   padding: 0;
 }
 
-/* 这三个是纯装饰（浏览器里没有窗口按钮），明确弱化并禁止选中 */
+#layoutToggle {
+  display: grid;
+  place-items: center;
+}
+
+.windowShell:not(.pageFit) #layoutToggle path,
+.windowShell.pageFit #layoutToggle rect {
+  display: none;
+}
+
+/* 最小化和关闭仍为装饰。 */
 .windowTools .windowDecor {
   opacity: 0.3;
   cursor: default;
