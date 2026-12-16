@@ -1,5 +1,7 @@
 const CORE_UPDATE_POLL_INTERVAL_MS = 2000;
 const CORE_UPDATE_POLL_LIMIT = 300;
+const RESOURCE_UPDATE_POLL_INTERVAL_MS = 3000;
+let lastResourceJobId = "";
 
 function renderUpdateSection() {
   const isGithub = SETTINGS_STATE.updateSource === "Github";
@@ -54,6 +56,10 @@ async function loadVersionInfo() {
   try {
     const data = await api(`/api/version?client_type=${encodeURIComponent(updateClientType())}`);
     applyVersionInfo(data);
+    const resource = data.update?.resource_action;
+    if (!SETTINGS_STATE.updateBusy && resource?.job_id && resource.job_id !== lastResourceJobId) {
+      void followResourceUpdate(resource);
+    }
     renderSettingsView();
   } catch (e) { /* ignore */ }
 }
@@ -99,7 +105,25 @@ function refreshUpdateStatusLine() {
 }
 
 async function checkUpdateNow() {
-  return runUpdateRequest("check", "/api/update/check", "正在检查更新……");
+  if (typeof api !== "function" || SETTINGS_STATE.updateBusy) return;
+  SETTINGS_STATE.updateBusy = "check";
+  SETTINGS_STATE.updateStatus = "正在检查更新……";
+  SETTINGS_STATE.updateStatusLevel = "";
+  renderSettingsView();
+  try {
+    const result = await api("/api/update/check", {
+      method: "POST",
+      body: JSON.stringify({ client_type: updateClientType() })
+    });
+    applyUpdateResult("check", result);
+    await loadVersionInfo();
+  } catch (e) {
+    SETTINGS_STATE.updateStatus = `检查失败：${e.message || "请求错误"}`;
+    SETTINGS_STATE.updateStatusLevel = "err";
+  } finally {
+    SETTINGS_STATE.updateBusy = "";
+    renderSettingsView();
+  }
 }
 
 async function updateCoreNow() {
@@ -114,6 +138,7 @@ async function updateCoreNow() {
       method: "POST",
       body: JSON.stringify({ client_type: updateClientType() })
     });
+    if (result?.accepted === false) throw new Error(result.message || "无法启动核心更新");
     applyUpdateResult("core", result);
     await waitForCoreUpdate(previousVersion);
   } catch (e) {
@@ -125,33 +150,48 @@ async function updateCoreNow() {
 }
 
 async function updateResourceNow() {
-  return runUpdateRequest("resource", "/api/update/resource", "正在处理资源更新……");
+  return followResourceUpdate();
 }
 
-async function runUpdateRequest(kind, path, busyText) {
+async function followResourceUpdate(action) {
   if (typeof api !== "function" || SETTINGS_STATE.updateBusy) return;
-  SETTINGS_STATE.updateBusy = kind;
-  SETTINGS_STATE.updateStatus = busyText;
+  const versionAlreadyLoaded = action?.state === "completed";
+  SETTINGS_STATE.updateBusy = "resource";
+  SETTINGS_STATE.updateStatus = "资源正在后台更新……";
+  SETTINGS_STATE.updateStatusLevel = "";
   renderSettingsView();
   try {
-    const result = await api(path, {
-      method: "POST",
-      body: JSON.stringify({ client_type: updateClientType() })
-    });
-    applyUpdateResult(kind, result);
-    await loadVersionInfo();
-    await refreshOptionsAfterResourceUpdate(kind, result);
+    if (!action) {
+      action = await api("/api/update/resource", {
+        method: "POST",
+        body: JSON.stringify({ client_type: updateClientType() })
+      });
+    }
+    const jobId = action.job_id;
+    while (action.state === "running") {
+      await new Promise((resolve) => setTimeout(resolve, RESOURCE_UPDATE_POLL_INTERVAL_MS));
+      const result = await api("/api/update/state");
+      action = result?.resource_action;
+      if (!jobId || action?.job_id !== jobId) {
+        throw new Error("资源更新任务已变化，请刷新确认结果");
+      }
+    }
+    if (jobId) lastResourceJobId = jobId;
+    if (action.state !== "completed" || !action.ok) {
+      throw new Error(action.message || "资源更新未完成");
+    }
+    SETTINGS_STATE.updateStatus = action.message || "资源已更新";
+    SETTINGS_STATE.updateStatusLevel = "ok";
+    if (!versionAlreadyLoaded) await loadVersionInfo();
+    if (typeof loadOptions === "function") await loadOptions();
+    if (typeof renderAll === "function") renderAll();
   } catch (e) {
-    SETTINGS_STATE.updateStatus = `更新失败：${e.message || "请求错误"}`;
+    SETTINGS_STATE.updateStatus = e.message || "无法获取资源更新结果，请刷新确认";
+    SETTINGS_STATE.updateStatusLevel = "err";
+  } finally {
+    SETTINGS_STATE.updateBusy = "";
+    renderSettingsView();
   }
-  SETTINGS_STATE.updateBusy = "";
-  renderSettingsView();
-}
-
-async function refreshOptionsAfterResourceUpdate(kind, result) {
-  if (kind !== "resource" || result?.ok === false || typeof loadOptions !== "function") return;
-  await loadOptions();
-  if (typeof renderAll === "function") renderAll();
 }
 
 async function waitForCoreUpdate(previousVersion) {

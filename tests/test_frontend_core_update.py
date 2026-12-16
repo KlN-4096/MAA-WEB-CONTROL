@@ -47,15 +47,75 @@ class FrontendCoreUpdateTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
 
+    def test_resource_polling_refreshes_options_only_on_confirmed_success(self):
+        result = run_node(frontend_harness("""
+            const running = {job_id: "one", state: "running", ok: true};
+            apiResponses.push(running, {resource_action: running},
+              {resource_action:{...running, state:"completed", message:"done"}},
+              {resource_version:"new", update:{}});
+            await Promise.all([updateResourceNow(), updateResourceNow()]);
+            assert.equal(SETTINGS_STATE.updateStatus, "done");
+            assert.equal(SETTINGS_STATE.resourceVersion, "new");
+            assert.equal(SETTINGS_STATE.updateBusy, "");
+            assert.equal(refreshes.length, 1);
+            assert.equal(paths.filter(p => p === "/api/update/resource").length, 1);
+            assert.equal(paths.filter(p => p === "/api/update/state").length, 2);
+            apiResponses.push(running, {resource_action:{...running, state:"failed", ok:false, message:"bad zip"}});
+            await updateResourceNow();
+            assert.equal(SETTINGS_STATE.updateStatusLevel, "err");
+            assert.equal(SETTINGS_STATE.updateStatus, "bad zip");
+            assert.equal(refreshes.length, 1);
+            apiResponses.push({resource_action:{...running, job_id:"other", state:"completed"}});
+            await followResourceUpdate(running);
+            assert.equal(SETTINGS_STATE.updateStatusLevel, "err");
+            assert.equal(refreshes.length, 1);
+        """))
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+    def test_resource_polling_resumes_on_reload_without_a_second_post(self):
+        result = run_node(frontend_harness("""
+            const job = {job_id:"resume", state:"running", ok:true};
+            apiResponses.push({update:{resource_action:job}},
+              {resource_action:{...job, state:"completed", message:"finished"}}, {update:{}});
+            await loadVersionInfo();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(SETTINGS_STATE.updateStatus, "finished");
+            assert.equal(SETTINGS_STATE.updateBusy, "");
+            assert.equal(refreshes.length, 1);
+            assert.ok(!paths.includes("/api/update/resource"));
+        """))
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+    def test_resource_terminal_state_survives_refresh_and_only_refreshes_options_once(self):
+        result = run_node(frontend_harness("""
+            const failed = {job_id:"old", state:"failed", ok:false, message:"bad zip"};
+            const success = {job_id:"new", state:"completed", ok:true, message:"installed"};
+            apiResponses.push({update:{resource_action:failed}}, {update:{resource_action:success}},
+                              {update:{resource_action:success}});
+            await loadVersionInfo();
+            assert.equal(updateStatusText(), "bad zip");
+            assert.equal(SETTINGS_STATE.updateStatusLevel, "err");
+            await loadVersionInfo();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(updateStatusText(), "installed");
+            await loadVersionInfo();
+            assert.equal(refreshes.length, 1);
+            assert.equal(paths.length, 3);
+        """))
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
 
 def frontend_harness(body: str) -> str:
     harness = textwrap.dedent("""
         const fs = require("fs");
         const vm = require("vm");
 
-        const apiResponses = [];
+        const apiResponses = [], paths = [], refreshes = [];
         const context = {
-          console,
+          console, paths, refreshes, setImmediate, assert: require("node:assert/strict"),
+          document: { querySelector: () => null },
+          renderSettingsView: () => {},
+          loadOptions: async () => refreshes.push(true),
           SETTINGS_STATE: {
             coreVersion: "v1",
             maaVersion: "v1",
@@ -63,7 +123,8 @@ def frontend_harness(body: str) -> str:
             updateStatusLevel: "",
             updateState: null,
           },
-          api: async () => {
+          api: async (path) => {
+            paths.push(path);
             const value = apiResponses.shift();
             if (value instanceof Error) throw value;
             return value;
@@ -79,15 +140,7 @@ def frontend_harness(body: str) -> str:
         };
         vm.createContext(context);
         const source = fs.readFileSync("web/views/settings/sections/update.js", "utf8");
-        const pollLimit = source.match(/const CORE_UPDATE_POLL_LIMIT = [^;]+;/)[0];
-        const applyStart = source.indexOf("function applyVersionInfo");
-        const applyEnd = source.indexOf("function applyUpdateConfig", applyStart);
-        const waitStart = source.indexOf("async function waitForCoreUpdate");
-        const waitEnd = source.indexOf("function applyVersionInfo", waitStart);
-        vm.runInContext(
-          `${pollLimit}\nconst CORE_UPDATE_POLL_INTERVAL_MS = 0;\n${source.slice(waitStart, waitEnd)}\n${source.slice(applyStart, applyEnd)}`,
-          context
-        );
+        vm.runInContext(source, context);
 
         vm.runInContext(`
           (async () => {

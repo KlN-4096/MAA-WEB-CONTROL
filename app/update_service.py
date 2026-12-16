@@ -63,6 +63,8 @@ class UpdateService:
         self._startup_task: asyncio.Task[dict[str, Any]] | None = None
         self._core_update_task: asyncio.Task[None] | None = None
         self._core_action: dict[str, Any] = {}
+        self._resource_update_task: asyncio.Task[None] | None = None
+        self._resource_action: dict[str, Any] = {}
         self._stopping = False
         self._checking = False
         self._last_yj_key = ""
@@ -78,6 +80,8 @@ class UpdateService:
         result = dict(self._last_result)
         if self._core_action:
             result["core_action"] = dict(self._core_action)
+        if self._resource_action:
+            result["resource_action"] = dict(self._resource_action)
         return result
 
     def update_config(self, config: UpdateConfig) -> UpdateConfig:
@@ -124,9 +128,9 @@ class UpdateService:
             startup_task.cancel()
             await asyncio.gather(startup_task, return_exceptions=True)
         self._startup_task = None
-        core_update_task = self._core_update_task
-        if core_update_task and not core_update_task.done():
-            await asyncio.gather(asyncio.shield(core_update_task), return_exceptions=True)
+        for update_task in (self._core_update_task, self._resource_update_task):
+            if update_task and not update_task.done():
+                await asyncio.gather(asyncio.shield(update_task), return_exceptions=True)
 
     async def check_updates(self, client_type: str = DEFAULT_CLIENT_TYPE) -> dict[str, Any]:
         if self._checking:
@@ -156,10 +160,47 @@ class UpdateService:
         *,
         checked: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        result = await asyncio.to_thread(self._update_resource_sync, client_type, checked)
-        refreshed = await self.check_updates(client_type)
-        self._last_result = {**refreshed, "resource_action": result}
-        return result
+        action = self.start_resource_update(client_type, checked=checked)
+        if not action["accepted"]:
+            return action
+        task = self._resource_update_task
+        if task is not None:
+            await asyncio.shield(task)
+        return dict(self._resource_action)
+
+    def start_resource_update(
+        self, client_type: str = DEFAULT_CLIENT_TYPE, *, checked: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if self._stopping:
+            return {"ok": False, "accepted": False, "state": "failed", "message": "服务正在停止，无法启动资源更新"}
+        if self._resource_update_task and not self._resource_update_task.done():
+            return {**self._resource_action, "existing": True, "message": "资源更新正在进行"}
+        if self._core_action.get("state") == CORE_UPDATE_RESTARTING or (
+            self._core_update_task and not self._core_update_task.done()
+        ):
+            return {"ok": False, "accepted": False, "state": "failed", "message": "核心正在更新，请稍后再更新资源"}
+        self._resource_action = {
+            "ok": True, "accepted": True, "existing": False, "state": "running",
+            "job_id": uuid4().hex, "message": "资源正在后台更新……",
+        }
+        self._resource_update_task = asyncio.create_task(self._run_resource_update(client_type, checked))
+        return dict(self._resource_action)
+
+    async def _run_resource_update(self, client_type: str, checked: dict[str, Any] | None) -> None:
+        try:
+            result = await asyncio.to_thread(self._update_resource_sync, client_type, checked)
+        except Exception as exc:
+            # 后台任务必须交付终态；异常文本可能含有下载 URL 和凭据。
+            result = {"ok": False, "message": f"资源更新失败（{type(exc).__name__}），请检查下载源和网络。"}
+        self._resource_action = {
+            **result, "job_id": self._resource_action["job_id"], "accepted": False,
+            "existing": False, "state": "completed" if result.get("ok") else "failed",
+        }
+        if not result.get("ok"):
+            self._events.publish(EventRecord.now("update.resource.failed", self._resource_action["message"], level="error"))
+            return
+        # 已安装版本来自本地文件，不能因后续联网检查超时而把本次更新报成失败。
+        self._last_result.pop("resource", None)
 
     async def update_core(
         self,
@@ -191,8 +232,12 @@ class UpdateService:
                 "state": CORE_UPDATE_FAILED,
                 "message": "服务正在停止，无法启动核心更新",
             }
+        if self._core_action.get("state") == CORE_UPDATE_RESTARTING:
+            return {"ok": False, "accepted": False, "state": CORE_UPDATE_FAILED, "message": "核心已安装，等待服务重启"}
         if self._core_update_task and not self._core_update_task.done():
             return {**self._core_action, "accepted": True, "existing": True, "message": "核心更新正在进行"}
+        if self._resource_update_task and not self._resource_update_task.done():
+            return {"ok": False, "accepted": False, "state": CORE_UPDATE_FAILED, "message": "资源正在更新，请稍后再更新核心"}
         action = {
             "ok": True,
             "accepted": True,
@@ -288,12 +333,14 @@ class UpdateService:
             return {"ok": False, "message": "任务正在运行，无法更新核心"}
         core_dir = _require_core_dir(self._runner, self._project_root)
         if platform.system() != "Windows" and (core.get("asset") or {}).get("browser_download_url"):
+            if not manual and not self._config.auto_install_update_package:
+                return self._download_core_package(self._cache_dir, core, install=False)
             return self._install_core_package(core_dir, core)
         if _can_update_with_maa_cli(core_dir):
             if not manual and not self._config.auto_install_update_package:
                 return {"ok": True, "message": "发现核心更新，等待手动点击核心更新安装", "version": core.get("latest")}
             return self._update_core_with_maa_cli(core_dir, core)
-        return self._download_core_package(core_dir, core)
+        return self._download_core_package(core_dir, core, install=self._config.auto_install_update_package)
 
     def _install_core_package(self, core_dir: Path, core: dict[str, Any]) -> dict[str, Any]:
         asset = core.get("asset") or {}
@@ -329,15 +376,16 @@ class UpdateService:
         self._events.publish(EventRecord.now("update.core.updated", response["message"], detail=response))
         return response
 
-    def _download_core_package(self, core_dir: Path, core: dict[str, Any]) -> dict[str, Any]:
+    def _download_core_package(self, core_dir: Path, core: dict[str, Any], *, install: bool) -> dict[str, Any]:
         asset = core.get("asset") or {}
-        if not asset.get("browser_download_url") or not asset.get("name"):
+        package_name = Path(str(asset.get("name") or "")).name
+        if not asset.get("browser_download_url") or not package_name or package_name == "..":
             return {"ok": False, "message": "发现核心更新，但没有可用的下载包", "url": core.get("url", "")}
-        package_path = core_dir / asset["name"]
+        package_path = core_dir / package_name
         self._download_file(asset["browser_download_url"], package_path)
         response = {"ok": True, "message": "核心更新包已下载", "package": str(package_path), "version": core.get("latest")}
-        if self._config.auto_install_update_package:
-            response.update(start_updater(core_dir, package_path, asset["name"], show_console=self._config.show_updater_console))
+        if install:
+            response.update(start_updater(core_dir, package_path, package_name, show_console=self._config.show_updater_console))
         self._events.publish(EventRecord.now("update.core.downloaded", response["message"], detail=response))
         return response
 
