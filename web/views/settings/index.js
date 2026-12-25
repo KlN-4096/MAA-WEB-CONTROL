@@ -11,6 +11,8 @@ function renderSettingsView() {
       ${SETTINGS_SECTIONS.map((section) => settingsSection(section, section.render())).join("")}
     </section>
   `;
+  const settingsContent = root.querySelector(".settingsContent");
+  if (settingsContent) settingsContent.addEventListener("scroll", onSettingsScroll, { passive: true });
   syncSettingsEditingLock();
   const restored = restoreSettingsFocus(restore);
   if (!restored && typeof state !== "undefined" && state.currentView === "settings") {
@@ -22,7 +24,7 @@ function captureSettingsFocus() {
   const active = document.activeElement;
   const field = active?.dataset?.settingsField;
   if (!field) return null;
-  const scroller = document.querySelector(".content");
+  const scroller = typeof settingsScrollContainer === "function" ? settingsScrollContainer() : document.querySelector(".content");
   return {
     field,
     scrollTop: scroller ? scroller.scrollTop : 0,
@@ -35,7 +37,7 @@ function restoreSettingsFocus(snapshot) {
   if (!snapshot) return false;
   const next = document.querySelector(`[data-settings-field="${snapshot.field}"]`);
   if (!next) return false;
-  const scroller = document.querySelector(".content");
+  const scroller = typeof settingsScrollContainer === "function" ? settingsScrollContainer() : document.querySelector(".content");
   if (scroller) scroller.scrollTop = snapshot.scrollTop;
   next.focus({ preventScroll: true });
   if (snapshot.selectionStart !== null && typeof next.setSelectionRange === "function") {

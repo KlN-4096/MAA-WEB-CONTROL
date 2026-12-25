@@ -1,17 +1,29 @@
-.maaLayout {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 340px) minmax(0, 1fr);
-  gap: 16px;
+#view-basement.view.active {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 18px 20px;
+  overflow: hidden;
+}
+
+.maaLayout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 350px) minmax(0, 1fr);
+  gap: 16px;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 18px;
 }
 
 .taskColumn {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
   min-height: 0;
+  overflow: hidden;
   width: 210px;
 }
 
@@ -19,7 +31,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 220px;
+  min-height: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--panel);
@@ -100,7 +113,7 @@
 
 .taskConfigButton {
   padding: 0;
-  color: #6f737a;
+  color: var(--muted);
 }
 
 .taskItem.active .taskConfigButton {
@@ -163,7 +176,7 @@
 }
 
 .taskPopupMenu button.danger {
-  color: #ff8a8a;
+  color: var(--danger-fg);
 }
 
 .taskTypeMenu {
@@ -271,21 +284,39 @@
 
 .settingsArea {
   display: grid;
-  align-content: start;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   justify-items: center;
-  gap: 16px;
+  gap: 10px;
+  height: 100%;
   min-height: 0;
-  /* 必须保持 visible：任务表单第一行的 ? 气泡是向上弹出的绝对定位元素 */
-  overflow: visible;
-  padding: 4px 8px 16px;
+  overflow: hidden;
+  padding: 0 2px;
 }
 
 .taskEditor {
   display: grid;
-  width: min(100%, 330px);
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  overflow: visible;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 10px 10px 12px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+/* 防止首行 ? 提示气泡被滚动容器顶部裁切：靠上元素改为向下弹出 */
+.taskEditor > :first-child .hint::after,
+.taskEditor > .maaParams > :first-child .hint::after,
+.taskEditor > .fightForm > :first-child .hint::after {
+  bottom: auto;
+  top: 19px;
 }
 
 .taskEditor.empty {
@@ -380,21 +411,33 @@ input[type="checkbox"] {
 
 .modeTabs {
   display: grid;
-  grid-template-columns: 110px 110px;
-  width: 220px;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, 280px);
+  flex-shrink: 0;
 }
 
 .modeTabs button {
   border-radius: 0;
 }
 
+.modeTabs button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.modeTabs button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin-left: -1px;
+}
+
 .modeTabs .active {
+  position: relative;
+  z-index: 1;
   border-color: var(--blue);
-  color: #28a9ff;
+  color: var(--blue-fg);
 }
 
 .modeTabs button:disabled {
-  color: #666a70;
+  color: var(--muted);
   opacity: 0.55;
 }
 
@@ -403,10 +446,16 @@ input[type="checkbox"] {
 }
 
 .tipsBlock {
-  width: 260px;
+  width: min(100%, 280px);
+  max-height: 116px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px;
   color: var(--muted);
-  line-height: var(--lh-tight);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
   white-space: pre-line;
+  flex-shrink: 0;
 }
 
 .tipsBlock span {
@@ -417,9 +466,10 @@ input[type="checkbox"] {
 .eventColumn {
   display: grid;
   grid-template-rows: auto minmax(120px, 1fr) auto;
-  gap: 12px;
+  gap: 10px;
   min-height: 0;
   height: 100%;
+  overflow: hidden;
 }
 
 .miniStatus {
@@ -476,6 +526,7 @@ input[type="checkbox"] {
 .logList {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding-right: 2px;
   align-content: start;
 }
@@ -510,7 +561,7 @@ input[type="checkbox"] {
 
 .profileItem.active {
   border-color: var(--blue);
-  color: #28a9ff;
+  color: var(--blue-fg);
 }
 
 .buttonRow {
@@ -519,8 +570,14 @@ input[type="checkbox"] {
 }
 
 .wideForm {
-  width: 220px;
+  width: min(100%, 306px);
+  grid-template-columns: minmax(0, 1fr);
 }
+
+.wideForm .toggleRow { min-width: 0; }
+.wideForm .toggleRow > input:not([type="checkbox"]) { min-width: 0; flex: 1; }
+.wideForm .toggleRow .inlineCheck { flex-shrink: 0; }
+.wideForm .subLine { overflow-wrap: anywhere; }
 
 .infrastForm {
   gap: 9px;
@@ -578,6 +635,8 @@ input[type="checkbox"] {
   transition: opacity 120ms ease, transform 120ms ease;
   white-space: pre-line;
 }
+
+.hint:not(:hover):not(:focus)::after { content: none; }
 
 .hint:hover::after,
 .hint:focus::after {
@@ -638,11 +697,11 @@ input[type="checkbox"] {
   min-height: 24px;
   border: 0;
   background: transparent;
-  color: #8f949b;
+  color: var(--muted);
 }
 
 .redText {
-  color: #ff2929;
+  color: var(--danger-fg);
 }
 
 .mutedCheck {
