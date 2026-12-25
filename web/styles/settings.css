@@ -1,11 +1,18 @@
+#view-settings.view.active {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .settingsViewRoot {
   display: grid;
   grid-template-columns: 175px minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   gap: 20px;
-  min-height: 100%;
-  padding: 26px 34px;
-  overflow: visible;
+  height: 100%;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow: hidden;
 }
 
 .settingsSideNav {
@@ -16,10 +23,10 @@
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   background: var(--panel);
-  position: sticky;
-  top: 30px;
-  max-height: calc(100vh - 88px);
+  height: 100%;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .settingsNavItem {
@@ -39,7 +46,11 @@
   display: grid;
   align-content: start;
   gap: 5px;
-  overflow: visible;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
 }
 
 .settingsFold {
@@ -55,7 +66,7 @@
   min-height: 30px;
   border: 0;
   border-radius: 4px 4px 0 0;
-  background: #1d1d1f;
+  background: var(--panel-2);
   padding: 0 10px;
   text-align: left;
 }
@@ -397,7 +408,7 @@
 }
 
 .settingsLink {
-  color: #008cff;
+  color: var(--blue-fg);
   text-decoration: none;
 }
 
@@ -422,7 +433,7 @@
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #1d1e22;
+  background: var(--control-bg);
 }
 
 .settingsChips span,
@@ -430,6 +441,7 @@
   padding: 2px 7px;
   border-radius: 3px;
   background: #565c9d;
+  color: #ffffff;
 }
 
 .achievementMedal {
@@ -437,9 +449,9 @@
   place-items: center;
   width: 92px;
   height: 92px;
-  border: 2px solid #cfd2d6;
+  border: 2px solid var(--line);
   border-radius: 50%;
-  color: #f0f0f0;
+  color: var(--text);
   font-size: 42px;
 }
 

@@ -15,11 +15,20 @@ function onSettingsScroll() {
   });
 }
 
+function settingsScrollContainer() {
+  const panel = document.querySelector(".settingsContent");
+  if (panel && getComputedStyle(panel).overflowY !== "visible" && panel.scrollHeight > panel.clientHeight) {
+    return panel;
+  }
+  return document.querySelector(".content");
+}
+
 function updateSettingsNavFromScroll() {
   if (isSettingsScrollSuppressed()) return;
   const sections = [...document.querySelectorAll(".settingsFold")];
   if (!sections.length) return;
-  const focusY = 90;
+  const scroller = settingsScrollContainer();
+  const focusY = scroller ? scroller.getBoundingClientRect().top + 32 : 90;
   let selected = 0;
   sections.forEach((section, index) => {
     if (section.getBoundingClientRect().top <= focusY) {
@@ -60,7 +69,7 @@ function patchSettingsInternalScroll() {
   if (typeof scrollSettingsSection !== "function") return;
   scrollSettingsSection = (index, behavior = "smooth") => {
     const target = document.querySelectorAll(".settingsFold")[index];
-    const scroller = document.querySelector(".content");
+    const scroller = settingsScrollContainer();
     if (!target || !scroller) return;
     if (typeof suppressSettingsScroll === "function") {
       const smoothDuration = typeof SETTINGS_SMOOTH_SCROLL_SUPPRESS_MS === "number" ? SETTINGS_SMOOTH_SCROLL_SUPPRESS_MS : 1200;

@@ -1,7 +1,7 @@
 const APPEARANCE_FIELDS = new Set(["uiTheme","dateFormat","operatorLanguage","backgroundEnabled","backgroundOpacity","backgroundBlur","backgroundFit","backgroundVersion"]);
 
 function applyAppearance() {
-  const theme = SETTINGS_STATE.uiTheme || "dark";
+  const theme = SETTINGS_STATE.uiTheme || "system";
   const light = theme === "light" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: light)").matches);
   document.documentElement.dataset.theme = light ? "light" : "dark";
   const shell = document.querySelector(".windowShell");

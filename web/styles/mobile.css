@@ -1,0 +1,310 @@
+/* 保留外壳的居中/铺满模式和 .content 主滚动区：设置的定位、焦点恢复均依赖它。 */
+@media (max-width: 900px) {
+  .windowShell { grid-template-columns: minmax(0, 1fr); }
+  .content {
+    min-width: 0;
+    overflow: auto;
+    scroll-padding-block: 12px max(16px, env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+  .view.active {
+    height: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .content :where(div, section, aside, fieldset, label, input, select, textarea, button) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .buttonRow, .copilotFooter, .copilotIndented, .copilotInfoLine, .panelHead,
+  .recruitBottom, .recruitLevel, .peepControls, .toolButtonRow, .nestedTabs {
+    flex-wrap: wrap;
+  }
+  .taskNameButton strong { display: block; }
+  .settingsArea, .eventColumn, .eventPanel, .logList, .maaParams,
+  .copilotTop, .copilotMain, .toolsPanel, .toolsGrid, .settingsFoldBody,
+  .peepTool, .peepStage, .peepScreen, .gachaTool, .miniGameTool,
+  .settingsColumn, .settingsReplica, .settingsContent, .timerReplica {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #view-basement.view.active, #view-copilot.view.active, #view-tools.view.active, #view-settings.view.active {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .maaLayout, .copilotLayout, .toolsLayout, .settingsViewRoot {
+    align-items: start;
+    height: auto;
+    overflow: visible;
+  }
+  .taskColumn, .copilotViewRoot, .copilotLogColumn, .toolsLogColumn, .settingsSideNav, .settingsContent {
+    height: auto;
+    overflow: visible;
+  }
+  .settingsArea { height: auto; grid-template-rows: auto; overflow: visible; }
+  .taskEditor { height: auto; overflow: visible; }
+  .tipsBlock { max-height: none; overflow: visible; }
+  .taskBox { flex: none; min-height: 0; }
+  .taskList { flex: none; max-height: min(55vh, 420px); }
+  .taskItem { flex-shrink: 0; }
+  .modeTabs { grid-row: 1; }
+  .eventColumn, .toolsViewRoot, .toolsPanel, .toolsGrid,
+  .gachaDisclaimer, .gachaTool, .peepTool, .miniGameTool {
+    height: auto;
+    grid-template-rows: auto;
+  }
+  .logList, .maaLayout .logList, .copilotLogColumn .logList, .toolsLogColumn .logList {
+    max-height: min(46vh, 320px);
+    overflow: auto;
+  }
+  .logDetails :is(dt, dd), .copilotInfoMain, .copilotInfoSource {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* 800×600 等低分辨率下，内层按内容撑开，不让结果区挤掉操作区。 */
+  .copilotBody { grid-template-columns: minmax(0, 1fr) auto; }
+  .copilotTaskPanel { grid-template-rows: auto auto; min-height: 0; }
+  .copilotTaskList { max-height: min(45vh, 360px); }
+  .toolsViewRoot, .toolsTabs { overflow: visible; }
+  .toolsTabs {
+    grid-template-columns: repeat(auto-fit, minmax(min(105px, 100%), 1fr));
+    width: 100%;
+    gap: 4px;
+  }
+  .toolsTabs .toolsTab, .copilotTabs .copilotTab {
+    border-left: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 4px;
+  }
+  .toolsTabs .toolsTab.active, .copilotTabs .copilotTab.active {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+  .toolsContent { padding: 8px 0; }
+  .toolsScroll, .recruitLeft, .recruitLevels { min-width: 0; }
+  .toolsGrid, .miniGameTool, .gachaTool, .peepTool { gap: 12px; }
+  .peepScreen, .gachaTool .peepScreen { width: min(100%, 560px); min-height: 0; }
+  .pixelPreview { height: auto; }
+  .recordsTable { table-layout: fixed; }
+  .recordsTable :is(td, th) { padding: 6px 4px; }
+  .miniComboMenu, .copilotFilePopup {
+    position: static;
+    width: 100%;
+    max-height: min(46vh, 360px);
+    overflow: auto;
+    background: var(--panel);
+  }
+  .fileTreeItem, .fileTreeEmpty {
+    white-space: normal;
+    padding-left: min(30%, calc(10px + var(--depth, 0) * 16px));
+  }
+
+  /* 侧栏变为可换行目录，不吸顶，避免遮住定位后的折叠标题。 */
+  .settingsSideNav {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(94px, 100%), 1fr));
+    overflow: visible;
+  }
+  .settingsNavItem { text-align: center; padding: 0 4px; }
+  .settingsSplit { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .settingsFieldRow { width: 100%; grid-template-columns: 120px minmax(0, 1fr); }
+  .settingsColumn .settingsFieldRow, .planRow .settingsFieldRow { grid-template-columns: minmax(0, 1fr); }
+  .settingsColumn .settingsFieldText, .planRow .settingsFieldText { text-align: left; }
+  .settingsControlLine, .settingsCheckLine { flex-wrap: wrap; }
+  .settingsControlLine > :is(input, select, textarea) { flex: 1 1 9rem; }
+  .settingsCheck { white-space: normal; }
+  .settingsBadgeRow { grid-template-columns: auto minmax(0, 1fr); }
+  .settingsReplica .planRow { width: 100%; }
+  .planRow input[type="checkbox"] { width: 15px; }
+
+  /* placeMenu() 用实际尺寸定位，必须先限制高度；长任务菜单自身可滚动。 */
+  .taskPopupMenu, .maaLogTooltipPopup {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  .taskPopupMenu { grid-auto-rows: max-content; background: var(--panel); }
+  .toastHost {
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 16px);
+    max-height: 32vh;
+    overflow: auto;
+  }
+  .toast { min-width: 0; max-width: min(380px, 100%); pointer-events: none; }
+  .toastClose { pointer-events: auto; }
+  .content :is(.hint, .copilotTipIcon)::after,
+  .content :is(.hint, .copilotTipIcon):is(:hover, :focus)::after {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    transform: none;
+    max-width: min(440px, calc(100vw - 40px));
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 44px;
+    --control-h-xs: 44px;
+    --fs-xs: 12px;
+    --fs: 14px;
+    --fs-md: 15px;
+    --fs-lg: 16px;
+    --edge: clamp(10px, 3vw, 16px);
+  }
+  .windowShell {
+    height: 100vh;
+    height: 100dvh;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .titlebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    column-gap: 4px;
+    height: auto;
+    padding: max(4px, env(safe-area-inset-top)) var(--edge) 4px;
+  }
+  .windowTools { display: contents; }
+  .windowTools .windowDecor { display: none; }
+  .mainNav, .navButton { height: auto; }
+  .mainNav .navButton { min-width: 0; padding: 6px 2px; }
+  .mainNav button, .content button, .content summary, .taskPopupMenu button, .maaLogPreviewToolbar button,
+  .toastClose, .maaLogTooltipPopup button,
+  .content :is(.toggleRow, .checkLabel, .inlineCheck, .toolCheck, .settingsCheck, .copilotCheck,
+               .copilotTaskCheck, .fileTreeItem, .timerWeekdays label) {
+    min-height: var(--control-h);
+    touch-action: manipulation;
+  }
+  body :is(input:not([type="checkbox"]), select, textarea) {
+    min-height: var(--control-h);
+    font-size: 16px;
+  }
+  .content input[type="checkbox"] {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+  .content a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h);
+  }
+  .content :is(.hint, .copilotTipIcon) {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    font-size: 13px;
+  }
+  .maaLayout, .copilotLayout, .copilotLayout.withList, .toolsLayout, .settingsViewRoot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: var(--edge);
+  }
+
+  /* 日常任务：任务清单、参数、日志依次排放；长表单前先展示模式切换。 */
+  .taskColumn, .taskEditor, .modeTabs, .tipsBlock, .linkStart,
+  .maaParams, .facilityBox, .readonlyList, .twoButtons, .reclamationText { width: 100%; }
+  .taskItem { grid-template-columns: 40px minmax(0, 1fr) 44px; padding: 0; }
+  .content .taskItem .taskEnable { justify-self: center; width: 28px; height: 28px; }
+  .taskButtons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .taskConfigButton, .stageRemoveButton, .settingsIconButton { width: 44px; font-size: 18px; }
+  .afterRun { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .afterRunCommand, .afterRunTimeout { grid-column: 1 / -1; }
+  .settingsArea { padding: 0; gap: 12px; }
+  .modeTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .taskEditor { padding: 10px; border: 1px solid var(--line-soft); border-radius: var(--radius-lg); }
+  .taskEditor .wideForm :is(input:not([type="checkbox"]), select), .planEditor { width: 100%; }
+  .wideForm > div:has(.accountInput) { grid-template-columns: minmax(0, 1fr) auto; }
+  .wideForm .inlineCheck { flex-shrink: 0; }
+  .timeRow { grid-template-columns: 64px 18px 64px; width: auto; }
+  .subLine, .subLine select { margin: 0; }
+  .paramRow, .fightForm .paramRow, .paramRow.wide {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 38%);
+    gap: 8px;
+  }
+  .paramRow .checkLabel { white-space: normal; margin-left: 0; }
+  .fightForm .paramRow :is(input[type="number"], select, button) { width: 100%; }
+  .stageBlock, .planRow, .formGrid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .stageLabel { grid-template-columns: 1fr auto; align-items: center; justify-items: start; }
+  .stagePlanItem:not(.single) { grid-template-columns: minmax(0, 1fr) 44px; }
+  .stagePlanItem [data-drop-count] { flex: 0 0 94px; }
+  .miniStatus { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .miniStatus div { padding: 7px; }
+  .logItem, .maaLogCard { grid-template-columns: minmax(0, 1fr); }
+  .maaLogTimeColumn { display: flex; align-items: center; flex-wrap: wrap; }
+  .maaLogThumbnail { width: 80px; }
+  .maaLogTooltipButton { width: 44px; flex-basis: 44px; }
+  .maaLogPreviewToolbar { top: 8px; right: 8px; }
+  .maaLogPreview img { max-height: 72dvh; max-width: 96vw; }
+  .maaLogPreviewClose, .toastClose { width: 44px; }
+
+  /* 作业路径和下拉树占整行，不被右侧图标挤压。 */
+  .copilotBody { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .copilotTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; }
+  .copilotPathRow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .copilotPathBox { grid-column: 1 / -1; }
+  .copilotPathBox input { padding-right: 48px; }
+  .pathDropButton { width: 44px; top: 0; }
+  .copilotIconButton { display: flex; align-items: center; justify-content: center; width: 100%; border: 1px solid var(--line); }
+  .copilotIconButton > .copilotTipIcon { position: static; margin-left: 4px; }
+  .copilotRunColumn, .copilotOptions { justify-items: stretch; }
+  .copilotStartButton, .copilotTextInput { width: 100%; }
+  .copilotTaskPanel { width: 100%; margin-left: 0; }
+  .copilotTaskTools { grid-template-columns: 44px minmax(0, 1fr) 44px 44px; }
+  .copilotTaskItem { grid-template-columns: minmax(0, 1fr) 44px 44px; }
+  .taskNameBox input { padding-right: 28px; }
+  .copilotTaskList { background: var(--panel); }
+  .copilotFooter { gap: 4px 12px; }
+
+  /* 小工具及日报 */
+  .toolsViewRoot, .toolsLogColumn { padding: 0; }
+  .toolsTabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .toolsTabs .toolsTab { font-size: 13px; padding-inline: 2px; }
+  .toolsPanel .toolsContent { margin-top: 4px; }
+  .depotDiff summary { padding-block: 10px; }
+  .toolsScroll > label { display: flex; min-height: 44px; justify-content: center; }
+  .toolsScroll > label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; justify-content: start; }
+  .toolsScroll > label :is(select, input:not([type="checkbox"])) { width: 100%; }
+  .recruitBottom, .toolButtonRow, .toolButtonRow.wide {
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+    width: 100%;
+  }
+  .toolButtonRow.wide .toolBigButton, .toolBigButton, .miniStart { height: auto; width: 100%; font-size: var(--fs); }
+  .recruitLevel { justify-content: space-between; }
+  .secretFront, .titleSelect { width: 100%; }
+  .titleSelect { align-items: stretch; flex-direction: column; gap: 4px; }
+  .titleSelect :is(select, input) { width: 100%; }
+  .toolsContent .miniTip { min-height: 0; padding: 8px; }
+  .recordsTable { font-size: var(--fs-xs); }
+
+  /* 设置：标签置于控件上方，工作日与时间输入仍保持成组。 */
+  .settingsSideNav { padding: 5px; gap: 4px; }
+  .settingsContent { gap: 8px; }
+  .settingsFoldBody { padding: 12px 10px; }
+  .settingsField, .settingsComboLine, .settingsAddLine, .settingsFormRow,
+  .settingsFormRowWide, .settingsSliderRow, .settingsSliderRow input[type="range"] { width: 100%; }
+  .settingsComboLine { grid-template-columns: minmax(0, 1fr) 44px; }
+  .settingsAddLine { grid-template-columns: minmax(0, 1fr) auto; }
+  .settingsSplit, .settingsFormReplica, .settingsFieldRow, .timerGrid, .timerHistoryList li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settingsFieldText { text-align: left; }
+  .settingsSplit { gap: 10px; }
+  .settingsReplica, .settingsColumn, .settingsFormReplica { justify-items: stretch; gap: 10px; }
+  .settingsSliderRow input[type="range"] { margin: 0; }
+  .timerFlags { gap: 6px; }
+  .timerItem { grid-template-columns: minmax(0, 1fr) minmax(132px, 1fr); }
+  .timerTime { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); }
+  .timerTime input { width: 100%; padding: 0 4px; }
+  .timerWeekdays { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .timerHistoryHead button { margin: 0; }
+}

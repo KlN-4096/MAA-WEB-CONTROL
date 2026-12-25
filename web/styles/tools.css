@@ -6,6 +6,7 @@
 
 .toolsPanel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
   border: 0;
@@ -13,16 +14,16 @@
 
 .toolsTabs {
   display: grid;
-  grid-template-columns: repeat(6, max-content);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   justify-self: center;
-  width: max-content;
+  width: min(100%, 660px);
   overflow: hidden;
   border-radius: 4px;
   background: transparent;
 }
 
 .toolsTab {
-  min-width: 108px;
+  min-width: 0;
   min-height: 30px;
   border: 1px solid var(--line);
   border-radius: 0;
@@ -36,7 +37,7 @@
   color: var(--blue-fg);
 }
 
-.toolsTab:not(:first-child) {
+.toolsTab:not(:nth-child(5n+1)) {
   border-left: 0;
 }
 
@@ -45,6 +46,8 @@
   margin-top: 10px;
   padding: 10px 20px 20px;
 }
+
+.toolsContent > .toolsScroll { max-height: 100%; }
 
 .toolsGrid {
   display: grid;
@@ -59,6 +62,7 @@
 .toolsScroll {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding-top: 8px;
 }
 
@@ -96,6 +100,7 @@
 
 .recruitBottom {
   justify-content: center;
+  flex-wrap: wrap;
   gap: 18px;
   padding-bottom: 18px;
 }
@@ -287,7 +292,7 @@
   place-items: center;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #101114;
+  background: var(--panel-2);
 }
 
 .deviceFrame {
@@ -371,8 +376,9 @@
   display: grid;
   width: 100%;
   padding: 6px 0;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: #171717;
+  background: var(--card-bg);
   box-shadow: 0 12px 18px rgba(0, 0, 0, 0.26);
 }
 
@@ -388,8 +394,14 @@
   text-align: left;
 }
 
+.miniComboOption:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--blue-fg);
+}
+
 .miniComboOption.selected {
-  background: #202024;
+  background: var(--active-bg);
+  color: var(--blue-fg);
 }
 
 .secretFront {
@@ -649,16 +661,25 @@
   font-size: var(--fs-xs);
 }
 
+#view-tools.view.active {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .toolsLayout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
   gap: 16px;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 
 .toolsLogColumn {
+  height: 100%;
   min-height: 0;
+  overflow: hidden;
   padding: 20px 20px 20px 0;
   grid-template-rows: minmax(0, 1fr);
 }

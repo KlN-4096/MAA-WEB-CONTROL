@@ -94,7 +94,7 @@ button {
   min-height: var(--control-h);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #1d1d1f;
+  background: var(--control-bg);
   color: var(--text);
   cursor: pointer;
   transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
@@ -128,7 +128,7 @@ textarea {
 input:hover:not(:disabled),
 select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
-  border-color: #4c5057;
+  border-color: var(--muted);
 }
 
 input:disabled,
@@ -198,7 +198,7 @@ p {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4c5057;
+  background: var(--muted);
 }
 
 /* ── 全局 toast ─────────────────────────────────────── */

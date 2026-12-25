@@ -166,7 +166,7 @@ const SETTINGS_STATE = {
   notificationStatus: "",
   taskTimeoutMinutes: 0,
   taskTimeoutStatus: ""
-  ,uiTheme:"dark",dateFormat:"HH:mm:ss",operatorLanguage:"zh",
+  ,uiTheme:"system",dateFormat:"HH:mm:ss",operatorLanguage:"zh",
   backgroundEnabled:false,backgroundOpacity:50,backgroundBlur:12,backgroundFit:"cover",backgroundVersion:0
 };
 

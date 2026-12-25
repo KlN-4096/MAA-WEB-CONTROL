@@ -16,7 +16,7 @@
 
 .maaLogTime,
 .maaLogEndTime {
-  color: #c8c8c8;
+  color: var(--muted);
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 11px;
   line-height: 1.45;
@@ -30,7 +30,7 @@
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   overflow: hidden;
-  background: #101114;
+  background: var(--panel-2);
 }
 
 .maaLogThumbnail img {
