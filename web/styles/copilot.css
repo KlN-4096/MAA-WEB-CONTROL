@@ -1,9 +1,17 @@
+#view-copilot.view.active {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .copilotLayout {
   display: grid;
   grid-template-columns: minmax(0, 552px) minmax(0, 360px);
   justify-content: center;
   gap: 16px;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   padding: 20px;
 }
 
@@ -13,7 +21,11 @@
 
 .copilotViewRoot {
   width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .copilotMain {
@@ -47,7 +59,7 @@
 
 .copilotTab.active {
   border-color: var(--blue);
-  color: #28a9ff;
+  color: var(--blue-fg);
 }
 
 .copilotTab:first-child {
@@ -93,7 +105,7 @@
   border: 0;
   border-left: 1px solid var(--line);
   border-radius: 0;
-  background: #1f2024;
+  background: var(--control-bg);
   font-size: 13px;
 }
 
@@ -130,7 +142,7 @@
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #25262b;
+  background: var(--card-bg);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
   padding: 5px 0;
 }
@@ -148,12 +160,12 @@
 }
 
 .fileTreeItem.file:hover {
-  background: #30333a;
-  color: #50bfff;
+  background: var(--hover-bg);
+  color: var(--blue-fg);
 }
 
 .fileTreeItem.folder {
-  color: #cfd1d6;
+  color: var(--muted);
 }
 
 .fileTreeEmpty {
@@ -199,7 +211,7 @@
 }
 
 .copilotInfoLine.error {
-  color: #c0392b;
+  color: var(--danger-fg);
 }
 
 .copilotInfoLine.ok {
@@ -278,7 +290,7 @@
   border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: 4px 4px 0 0;
-  background: #1a1b1f;
+  background: var(--panel-2);
   overflow-y: auto;
 }
 
@@ -295,7 +307,7 @@
 }
 
 .copilotTaskItem.raid {
-  background: rgba(255, 0, 0, 0.2);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
 .copilotTaskCheck {
@@ -317,7 +329,7 @@
   min-height: 30px;
   border: 0;
   background: transparent;
-  color: #9fa3aa;
+  color: var(--muted);
 }
 
 .copilotTaskTools {
@@ -336,7 +348,10 @@
 }
 
 .copilotLogColumn {
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
   min-height: 0;
+  overflow: hidden;
   border-left: 1px solid var(--line-soft);
   padding-left: 12px;
 }
@@ -387,7 +402,7 @@
 }
 
 .copilotLink {
-  color: #008cff;
+  color: var(--blue-fg);
   text-decoration: none;
 }
 

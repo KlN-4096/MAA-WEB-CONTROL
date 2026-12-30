@@ -1,17 +1,54 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --workspace-bg: #e7ebf1;
-  --bg: #f5f6f8; --bar: #e9ecf0; --panel: #fff; --panel-2: #f3f4f7;
-  --card-bg: #fff; --card-line: #d5dae2; --control-bg: #fff;
-  --hover-bg: #e5edf7; --active-bg: #dce8f5;
-  --text: #172333; --muted: #586575; --line: #bbc5d1; --line-soft: #d8dfe7;
-  --hint-bg: #e2eaf5; --hint-text: #304763;
-  --tooltip-bg: #fff; --tooltip-line: var(--line);
-  --blue-fg: #006bb0; --danger-fg: #a82028; --success-fg: #17613b; --warning-fg: #795000; --info-fg: #08659c;
+  --bg: #f5f6f8;
+  --bar: #e9ecf0;
+  --panel: #ffffff;
+  --panel-2: #f1f4f8;
+  --card-bg: #ffffff;
+  --card-line: #d5dae2;
+  --control-bg: #ffffff;
+  --hover-bg: #e5edf7;
+  --active-bg: #d8e7f8;
+  --text: #172333;
+  --muted: #586575;
+  --line: #bbc5d1;
+  --line-soft: #d8dfe7;
+  --hint-bg: #eaf1fb;
+  --hint-text: #27405d;
+  --tooltip-bg: #ffffff;
+  --tooltip-line: #bbc5d1;
+  --blue: #0078c8;
+  --blue-fg: #0062a3;
+  --blue-soft: rgba(0, 120, 200, 0.14);
+  --danger: #c7383e;
+  --danger-fg: #a82028;
+  --success: #2a925c;
+  --success-fg: #17613b;
+  --warning: #b37819;
+  --warning-fg: #795000;
+  --info-fg: #08659c;
 }
-[data-theme="light"] :is(button,input,select,textarea) { background: var(--control-bg); color: var(--text); }
+[data-theme="light"] :is(.windowShell,.toast,.taskPopupMenu,.miniComboMenu,.copilotFilePopup,.maaLogTooltip) {
+  box-shadow: 0 10px 26px rgba(23, 35, 51, 0.14);
+}
 [data-theme="light"] :is(.maaLogTime,.maaLogEndTime,.windowTools) { color: var(--muted); }
-[data-theme="light"] :is(.taskBox,.taskEditor,.settingsFold,.toolsPanel,.logList,.postActionBox,.profileBar,.taskColumn,.eventColumn) { background-color: var(--panel); color: var(--text); }
+[data-theme="light"] :is(.taskBox,.taskEditor,.settingsFold,.toolsPanel,.logList,.postActionBox,.profileBar) {
+  background-color: var(--panel);
+  color: var(--text);
+}
+[data-theme="light"] .miniComboOption:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--blue-fg);
+}
+[data-theme="light"] .miniComboOption.selected {
+  background: var(--active-bg);
+  color: var(--blue-fg);
+  font-weight: 600;
+}
+[data-theme="light"] .maaLogPreview {
+  background: rgba(23, 35, 51, 0.55);
+}
 .windowShell.customBackground { position: relative; isolation: isolate; background: var(--bg); }
 .windowShell.customBackground::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;

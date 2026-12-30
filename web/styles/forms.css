@@ -1,10 +1,10 @@
 .paramRequired {
-  border-color: #c0392b !important;
-  box-shadow: 0 0 0 1px #c0392b;
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 1px var(--danger);
 }
 
 .paramRequiredHint {
-  color: #e74c3c;
+  color: var(--danger-fg);
   font-size: 0.85em;
 }
 
@@ -12,10 +12,10 @@
 .formNote {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border: 1px solid #3d4650;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  color: #c7ced6;
-  background: #20252b;
+  color: var(--hint-text);
+  background: var(--hint-bg);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -40,4 +40,4 @@
 .planRow .buttonRow { grid-column: 1 / -1; }
 @media (max-width: 620px) { .planRow { grid-template-columns: 1fr; } }
 .recordsTable { width: 100%; border-collapse: collapse; margin: 12px 0; }
-.recordsTable th, .recordsTable td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color, #ddd); overflow-wrap: anywhere; }
+.recordsTable th, .recordsTable td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }

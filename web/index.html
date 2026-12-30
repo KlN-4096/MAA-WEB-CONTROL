@@ -4,6 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>MAA Web Control</title>
+    <script>
+      // Apply the saved preference before the first paint.
+      (() => {
+        let theme = "system";
+        try {
+          const saved = JSON.parse(localStorage.getItem("maa-web.settingsState") || "{}");
+          if (["light", "dark"].includes(saved?.uiTheme)) theme = saved.uiTheme;
+        } catch { /* Storage can be unavailable. */ }
+        const light = theme === "light" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: light)").matches);
+        document.documentElement.dataset.theme = light ? "light" : "dark";
+      })();
+    </script>
     <link rel="icon" href="/newlogo.ico" />
     <link rel="stylesheet" href="/styles/base.css" />
     <link rel="stylesheet" href="/styles/layout.css" />
@@ -14,6 +26,7 @@
     <link rel="stylesheet" href="/styles/copilot.css" />
     <link rel="stylesheet" href="/styles/settings.css" />
     <link rel="stylesheet" href="/styles/appearance.css" />
+    <link rel="stylesheet" href="/styles/mobile.css" />
   </head>
   <body>
     <div class="windowShell">
