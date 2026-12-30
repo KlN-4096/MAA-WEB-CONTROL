@@ -26,27 +26,21 @@
   .settingsColumn, .settingsReplica, .settingsContent, .timerReplica {
     grid-template-columns: minmax(0, 1fr);
   }
-  #view-basement.view.active, #view-copilot.view.active, #view-tools.view.active, #view-settings.view.active {
+  #view-copilot.view.active, #view-settings.view.active {
     display: block;
     height: auto;
     overflow: visible;
   }
-  .maaLayout, .copilotLayout, .toolsLayout, .settingsViewRoot {
+  .copilotLayout, .settingsViewRoot {
     align-items: start;
     height: auto;
     overflow: visible;
   }
-  .taskColumn, .copilotViewRoot, .copilotLogColumn, .toolsLogColumn, .settingsSideNav, .settingsContent {
+  .copilotViewRoot, .copilotLogColumn, .settingsSideNav, .settingsContent {
     height: auto;
     overflow: visible;
   }
-  .settingsArea { height: auto; grid-template-rows: auto; overflow: visible; }
-  .taskEditor { height: auto; overflow: visible; }
   .tipsBlock { max-height: none; overflow: visible; }
-  .taskBox { flex: none; min-height: 0; }
-  .taskList { flex: none; max-height: min(55vh, 420px); }
-  .taskItem { flex-shrink: 0; }
-  .modeTabs { grid-row: 1; }
   .eventColumn, .toolsViewRoot, .toolsPanel, .toolsGrid,
   .gachaDisclaimer, .gachaTool, .peepTool, .miniGameTool {
     height: auto;
@@ -125,7 +119,7 @@
     overflow: auto;
     overflow-wrap: anywhere;
   }
-  .taskPopupMenu { grid-auto-rows: max-content; background: var(--panel); }
+  .taskPopupMenu { grid-auto-rows: max-content; }
   .toastHost {
     right: 8px;
     bottom: max(8px, env(safe-area-inset-bottom));
@@ -135,16 +129,7 @@
   }
   .toast { min-width: 0; max-width: min(380px, 100%); pointer-events: none; }
   .toastClose { pointer-events: auto; }
-  .content :is(.hint, .copilotTipIcon)::after,
-  .content :is(.hint, .copilotTipIcon):is(:hover, :focus)::after {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    margin-inline: auto;
-    transform: none;
-    max-width: min(440px, calc(100vw - 40px));
-  }
+  .helpTooltip { max-width: min(440px, calc(100vw - 40px)); }
 }
 
 @media (max-width: 640px) {

@@ -419,7 +419,7 @@ function selectOptions(options, current, escapeHtmlFn) {
 
 function hint(text, escapeHtmlFn) {
   const escaped = escapeHtmlFn(text);
-  return `<span class="hint" title="${escaped}" data-tip="${escaped}" aria-label="${escaped}" tabindex="0">?</span>`;
+  return `<span class="hint" data-tip="${escaped}" aria-label="${escaped}" tabindex="0">?</span>`;
 }
 
 function normalizeOption(option) {

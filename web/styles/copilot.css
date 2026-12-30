@@ -432,48 +432,6 @@
   font-size: 10px;
 }
 
-.copilotTipIcon::after {
-  position: absolute;
-  bottom: 23px;
-  left: 50%;
-  z-index: 80;
-  width: max-content;
-  max-width: min(330px, calc(100vw - 32px));
-  padding: 7px 9px;
-  border: 1px solid var(--tooltip-line);
-  border-radius: 4px;
-  background: var(--tooltip-bg);
-  overflow-wrap: anywhere;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
-  color: var(--text);
-  content: attr(data-tip);
-  line-height: 1.45;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%) translateY(2px);
-  white-space: pre-line;
-}
-
-.copilotIconButton > .copilotTipIcon::after,
-.taskNameBox > .copilotTipIcon::after {
-  right: -2px;
-  left: auto;
-  transform: translateY(2px);
-}
-
-.copilotTipIcon:hover::after,
-.copilotTipIcon:focus::after {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-.copilotIconButton > .copilotTipIcon:hover::after,
-.copilotIconButton > .copilotTipIcon:focus::after,
-.taskNameBox > .copilotTipIcon:hover::after,
-.taskNameBox > .copilotTipIcon:focus::after {
-  transform: translateY(0);
-}
-
 .copilotInfoDetail {
   margin-top: 4px;
   color: var(--muted);

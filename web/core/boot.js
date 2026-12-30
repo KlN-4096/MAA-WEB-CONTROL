@@ -138,8 +138,58 @@ function wireLayoutToggle() {
   });
 }
 
+function wireHelpTooltips() {
+  // 表单、设置、作业各自滚动，提示放在页面上层，避免被任一面板裁切。
+  const tooltip = document.createElement("div");
+  tooltip.className = "helpTooltip";
+  tooltip.setAttribute("role", "tooltip");
+  const margin = 8;
+  let owner = null;
+  function show(event) {
+    const icon = event.target.closest("[data-tip]");
+    if (!icon) return;
+    owner = icon;
+    tooltip.textContent = icon.dataset.tip;
+    document.body.appendChild(tooltip);
+    const rect = icon.getBoundingClientRect();
+    const { width, height } = tooltip.getBoundingClientRect();
+    const left = rect.left + (rect.width - width) / 2;
+    const above = rect.top - height - margin;
+    const top = above >= margin ? above : rect.bottom + margin;
+    tooltip.style.left = `${Math.max(margin, Math.min(left, innerWidth - width - margin))}px`;
+    tooltip.style.top = `${Math.max(margin, Math.min(top, innerHeight - height - margin))}px`;
+  }
+  function hide() {
+    owner = null;
+    tooltip.remove();
+  }
+  function leave(event) {
+    if (owner === event.target) hide();
+  }
+  // 问号可能嵌在 label 或操作按钮里：触摸查看说明不能同时触发父控件。
+  document.addEventListener("click", event => {
+    if (!event.target.closest("[data-tip]")) {
+      hide();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    show(event);
+  }, true);
+  document.addEventListener("pointerover", show);
+  document.addEventListener("pointerout", leave);
+  document.addEventListener("focusin", show);
+  document.addEventListener("focusout", leave);
+  document.addEventListener("scroll", event => {
+    if (owner && (!owner.isConnected || event.target.contains(owner))) hide();
+  }, true);
+  window.addEventListener("resize", hide);
+  document.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
+}
+
 function wireEvents() {
   wireLayoutToggle();
+  wireHelpTooltips();
   document.querySelector(".mainNav").addEventListener("click", switchView);
   $("refreshButton").addEventListener("click", () => boot().catch(showError));
   document.addEventListener("click", onDocumentClick);

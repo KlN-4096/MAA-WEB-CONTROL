@@ -158,7 +158,7 @@
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #1b1b1d;
+  background: var(--panel);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
@@ -309,14 +309,6 @@
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-lg);
   background: var(--panel);
-}
-
-/* 防止首行 ? 提示气泡被滚动容器顶部裁切：靠上元素改为向下弹出 */
-.taskEditor > :first-child .hint::after,
-.taskEditor > .maaParams > :first-child .hint::after,
-.taskEditor > .fightForm > :first-child .hint::after {
-  bottom: auto;
-  top: 19px;
 }
 
 .taskEditor.empty {
@@ -612,38 +604,6 @@ input[type="checkbox"] {
   vertical-align: middle;
 }
 
-.hint::after {
-  position: absolute;
-  bottom: 19px;
-  left: 50%;
-  z-index: 50;
-  width: max-content;
-  max-width: min(340px, calc(100vw - 32px));
-  padding: 7px 9px;
-  border: 1px solid var(--tooltip-line);
-  border-radius: 4px;
-  background: var(--tooltip-bg);
-  overflow-wrap: anywhere;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
-  color: var(--text);
-  content: attr(data-tip);
-  line-height: 1.45;
-  opacity: 0;
-  pointer-events: none;
-  text-align: left;
-  transform: translateX(-50%) translateY(2px);
-  transition: opacity 120ms ease, transform 120ms ease;
-  white-space: pre-line;
-}
-
-.hint:not(:hover):not(:focus)::after { content: none; }
-
-.hint:hover::after,
-.hint:focus::after {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
 .stageBlock {
   display: grid;
   grid-template-columns: 116px 178px;
@@ -839,11 +799,30 @@ input[type="checkbox"] {
 
 /* ── 响应式：小屏幕按列堆叠，而不是把日志列裁掉 ─────────── */
 @media (max-width: 959px) {
+  #view-basement.view.active {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
   .maaLayout {
     grid-template-columns: 210px minmax(0, 1fr);
+    align-items: start;
     height: auto;
     min-height: 100%;
+    overflow: visible;
   }
+
+  .taskColumn, .settingsArea, .taskEditor {
+    height: auto;
+    overflow: visible;
+  }
+
+  .settingsArea { grid-template-rows: auto; }
+  .taskBox { flex: none; }
+  .taskList { flex: none; max-height: min(55vh, 420px); }
+  .taskItem { flex-shrink: 0; }
+  .modeTabs { grid-row: 1; }
 
   /* 只作用于一键长草页：.eventColumn 是共享类，作业页/工具页有各自的父网格 */
   .maaLayout > .eventColumn {
@@ -854,10 +833,6 @@ input[type="checkbox"] {
 
   .maaLayout .logList {
     max-height: 320px;
-  }
-
-  .taskBox {
-    min-height: 320px;
   }
 }
 
